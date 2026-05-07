@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>CraftOut Map</title>
 
-<!-- 🖼️ ИКОНКА САЙТА -->
+<!-- 🖼️ Иконка сайта -->
 <link rel="icon" type="image/png" href="favicon.png">
 
 <script src="https://openseadragon.github.io/openseadragon/openseadragon.min.js"></script>
@@ -17,9 +17,16 @@ body {
   font-family: Arial, sans-serif;
 }
 
+/* 🗺️ карта */
 #viewer {
   width: 100vw;
   height: 100vh;
+
+  cursor: grab;
+}
+
+#viewer:active {
+  cursor: grabbing;
 }
 
 /* 🎮 HUD */
@@ -92,7 +99,7 @@ body {
   pointer-events: none;
 }
 
-/* 🎛️ SAFE TOGGLE */
+/* 🎛️ панель */
 .safe-panel {
   position: absolute;
   bottom: 15px;
@@ -129,7 +136,7 @@ body {
   </div>
 </div>
 
-<!-- 🎛️ SAFE TOGGLE -->
+<!-- 🎛️ SAFE -->
 <div class="safe-panel">
   <label>
     <input type="checkbox" id="toggleSafes" checked>
@@ -137,7 +144,7 @@ body {
   </label>
 </div>
 
-<!-- 🗺️ карта -->
+<!-- 🗺️ viewer -->
 <div id="viewer"></div>
 
 <!-- 📜 popup -->
@@ -147,6 +154,7 @@ body {
 
 const viewer = OpenSeadragon({
   id: "viewer",
+
   tileSources: {
     type: "image",
     url: "map.png"
@@ -158,23 +166,43 @@ const viewer = OpenSeadragon({
   minZoomLevel: 1
 });
 
-// 🎮 zoom
-function zoomIn(){ viewer.viewport.zoomBy(1.2); viewer.viewport.applyConstraints(); }
-function zoomOut(){ viewer.viewport.zoomBy(0.8); viewer.viewport.applyConstraints(); }
-function home(){ viewer.viewport.goHome(); }
+/* 👋 grab курсор */
+viewer.addHandler('canvas-press', function() {
+  viewer.canvas.style.cursor = 'grabbing';
+});
+
+viewer.addHandler('canvas-release', function() {
+  viewer.canvas.style.cursor = 'grab';
+});
+
+/* 🎮 zoom */
+function zoomIn(){
+  viewer.viewport.zoomBy(1.2);
+  viewer.viewport.applyConstraints();
+}
+
+function zoomOut(){
+  viewer.viewport.zoomBy(0.8);
+  viewer.viewport.applyConstraints();
+}
+
+function home(){
+  viewer.viewport.goHome();
+}
 
 const popup = document.getElementById("popup");
 
-// 💾 точки
+/* 💾 точки */
 let points = JSON.parse(localStorage.getItem("points") || "[]");
 
-// 📍 загрузка
+/* 📍 загрузка */
 viewer.addHandler("open", function () {
   points.forEach(p => addPoint(p));
 });
 
-// 🧩 добавить точку
+/* 🧩 добавить точку */
 function addPoint(data) {
+
   const el = document.createElement("div");
   el.className = "point";
 
@@ -183,12 +211,15 @@ function addPoint(data) {
     location: viewer.viewport.imageToViewportCoordinates(data.x, data.y)
   });
 
+  /* 📜 popup */
   el.onclick = (e) => {
     e.stopPropagation();
     showPopup(el, data);
   };
 
+  /* ❌ удалить ПКМ */
   el.addEventListener("contextmenu", (e) => {
+
     e.preventDefault();
 
     points = points.filter(p =>
@@ -196,30 +227,38 @@ function addPoint(data) {
     );
 
     localStorage.setItem("points", JSON.stringify(points));
+
     viewer.removeOverlay(el);
   });
 }
 
-// 📜 popup
+/* 📜 popup */
 function showPopup(el, data){
+
   const rect = el.getBoundingClientRect();
 
   popup.style.left = (rect.left + 20) + "px";
   popup.style.top = (rect.top - 10) + "px";
   popup.style.display = "block";
 
-  popup.innerHTML = `<h3>${data.name}</h3><p>${data.text}</p>`;
+  popup.innerHTML = `
+    <h3>${data.name}</h3>
+    <p>${data.text}</p>
+  `;
 }
 
+/* скрыть popup */
 viewer.addHandler("canvas-click", () => {
   popup.style.display = "none";
 });
 
-// 🖱️ DOUBLE CLICK = СЕЙФ
+/* 🖱️ DOUBLE CLICK = поставить сейф */
 viewer.addHandler("canvas-double-click", function(event){
 
   const webPoint = viewer.viewport.pointFromPixel(event.position);
-  const imagePoint = viewer.viewport.viewportToImageCoordinates(webPoint);
+
+  const imagePoint =
+    viewer.viewport.viewportToImageCoordinates(webPoint);
 
   const iconSize = 26;
 
@@ -231,16 +270,23 @@ viewer.addHandler("canvas-double-click", function(event){
   };
 
   points.push(newPoint);
+
   localStorage.setItem("points", JSON.stringify(points));
 
   addPoint(newPoint);
 });
 
-// 🎛️ скрытие сейфов
-document.getElementById("toggleSafes").addEventListener("change", function(){
-  document.querySelectorAll(".point").forEach(el=>{
-    el.style.display = this.checked ? "block" : "none";
+/* 🎛️ скрытие сейфов */
+document.getElementById("toggleSafes")
+.addEventListener("change", function(){
+
+  document.querySelectorAll(".point").forEach(el => {
+
+    el.style.display =
+      this.checked ? "block" : "none";
+
   });
+
 });
 
 </script>
