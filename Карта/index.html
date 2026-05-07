@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>CraftOut Map</title>
+
+<link rel="icon" type="image/png" href="logo.png">
+
+<script src="https://openseadragon.github.io/openseadragon/openseadragon.min.js"></script>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #0b0f14;
+  font-family: Arial, sans-serif;
+}
+
+#viewer {
+  width: 100vw;
+  height: 100vh;
+}
+
+/* 🎮 HUD */
+.hud-top {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  gap: 20px;
+
+  padding: 10px 16px;
+  border-radius: 14px;
+
+  background: rgba(10, 15, 25, 0.75);
+  border: 1px solid rgba(0, 255, 170, 0.25);
+  box-shadow: 0 0 20px rgba(0, 255, 170, 0.15);
+
+  backdrop-filter: blur(6px);
+}
+
+.hud-title {
+  color: #00ffcc;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-shadow: 0 0 10px rgba(0,255,200,0.6);
+}
+
+.hud-buttons button {
+  background: rgba(0, 255, 170, 0.08);
+  border: 1px solid rgba(0, 255, 170, 0.3);
+  color: white;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.hud-buttons button:hover {
+  background: rgba(0, 255, 170, 0.2);
+}
+
+/* 🔒 сейф */
+.point {
+  width: 26px;
+  height: 26px;
+  background: url("safe.png") center/cover no-repeat;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.point:hover {
+  transform: scale(1.2);
+}
+
+/* 📜 popup */
+.popup {
+  position: absolute;
+  display: none;
+  z-index: 10000;
+  background: rgba(20,20,20,0.95);
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #333;
+  min-width: 160px;
+  pointer-events: none;
+}
+
+/* 🎛️ SAFE TOGGLE */
+.safe-panel {
+  position: absolute;
+  bottom: 15px;
+  left: 15px;
+  z-index: 9999;
+
+  background: rgba(10, 15, 25, 0.75);
+  border: 1px solid rgba(0, 255, 170, 0.25);
+  padding: 10px 14px;
+  border-radius: 10px;
+
+  color: white;
+  backdrop-filter: blur(6px);
+}
+
+.safe-panel input {
+  margin-right: 8px;
+  transform: scale(1.2);
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="hud-top">
+  <div class="hud-title">🗺️ CraftOut Map</div>
+
+  <div class="hud-buttons">
+    <button onclick="zoomIn()">➕ Zoom</button>
+    <button onclick="zoomOut()">➖ Zoom</button>
+    <button onclick="home()">🏠 Home</button>
+  </div>
+</div>
+
+<div class="safe-panel">
+  <label>
+    <input type="checkbox" id="toggleSafes" checked>
+    Safe
+  </label>
+</div>
+
+<div id="viewer"></div>
+<div id="popup" class="popup"></div>
+
+<script>
+
+const viewer = OpenSeadragon({
+  id: "viewer",
+  tileSources: {
+    type: "image",
+    url: "map.png"
+  },
+  showNavigationControl: false,
+  visibilityRatio: 1.0,
+  constrainDuringPan: true,
+  minZoomLevel: 1
+});
+
+// 🎮 zoom
+function zoomIn(){ viewer.viewport.zoomBy(1.2); viewer.viewport.applyConstraints(); }
+function zoomOut(){ viewer.viewport.zoomBy(0.8); viewer.viewport.applyConstraints(); }
+function home(){ viewer.viewport.goHome(); }
+
+const popup = document.getElementById("popup");
+
+// 💾 точки
+let points = JSON.parse(localStorage.getItem("points") || "[]");
+
+// 📍 загрузка
+viewer.addHandler("open", function () {
+  points.forEach(p => addPoint(p));
+});
+
+// 🧩 добавить точку
+function addPoint(data) {
+  const el = document.createElement("div");
+  el.className = "point";
+
+  viewer.addOverlay({
+    element: el,
+    location: viewer.viewport.imageToViewportCoordinates(data.x, data.y)
+  });
+
+  el.onclick = (e) => {
+    e.stopPropagation();
+    showPopup(el, data);
+  };
+
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+
+    points = points.filter(p =>
+      !(p.x === data.x && p.y === data.y)
+    );
+
+    localStorage.setItem("points", JSON.stringify(points));
+    viewer.removeOverlay(el);
+  });
+}
+
+// 📜 popup
+function showPopup(el, data){
+  const rect = el.getBoundingClientRect();
+
+  popup.style.left = (rect.left + 20) + "px";
+  popup.style.top = (rect.top - 10) + "px";
+  popup.style.display = "block";
+
+  popup.innerHTML = `<h3>${data.name}</h3><p>${data.text}</p>`;
+}
+
+viewer.addHandler("canvas-click", () => {
+  popup.style.display = "none";
+});
+
+// 🖱️ DOUBLE CLICK = СЕЙФ ПО ЦЕНТРУ
+viewer.addHandler("canvas-double-click", function(event){
+
+  const webPoint = viewer.viewport.pointFromPixel(event.position);
+  const imagePoint = viewer.viewport.viewportToImageCoordinates(webPoint);
+
+  const iconSize = 26;
+
+  const newPoint = {
+    x: Math.round(imagePoint.x - iconSize / 2),
+    y: Math.round(imagePoint.y - iconSize / 2),
+    name: "Safe",
+    text: "New Safe"
+  };
+
+  points.push(newPoint);
+  localStorage.setItem("points", JSON.stringify(points));
+
+  addPoint(newPoint);
+});
+
+// 🧹 toggle
+document.getElementById("toggleSafes").addEventListener("change", function(){
+  document.querySelectorAll(".point").forEach(el=>{
+    el.style.display = this.checked ? "block" : "none";
+  });
+});
+
+</script>
+
+</body>
+</html>
