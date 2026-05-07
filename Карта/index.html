@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>CraftOut Map</title>
 
-<link rel="icon" type="image/png" href="logo.png">
+<!-- 🖼️ ИКОНКА САЙТА -->
+<link rel="icon" type="image/png" href="favicon.png">
 
 <script src="https://openseadragon.github.io/openseadragon/openseadragon.min.js"></script>
 
@@ -117,6 +118,7 @@ body {
 
 <body>
 
+<!-- 🎮 HUD -->
 <div class="hud-top">
   <div class="hud-title">🗺️ CraftOut Map</div>
 
@@ -127,6 +129,7 @@ body {
   </div>
 </div>
 
+<!-- 🎛️ SAFE TOGGLE -->
 <div class="safe-panel">
   <label>
     <input type="checkbox" id="toggleSafes" checked>
@@ -134,7 +137,10 @@ body {
   </label>
 </div>
 
+<!-- 🗺️ карта -->
 <div id="viewer"></div>
+
+<!-- 📜 popup -->
 <div id="popup" class="popup"></div>
 
 <script>
@@ -145,6 +151,7 @@ const viewer = OpenSeadragon({
     type: "image",
     url: "map.png"
   },
+
   showNavigationControl: false,
   visibilityRatio: 1.0,
   constrainDuringPan: true,
@@ -208,7 +215,7 @@ viewer.addHandler("canvas-click", () => {
   popup.style.display = "none";
 });
 
-// 🖱️ DOUBLE CLICK = СЕЙФ ПО ЦЕНТРУ
+// 🖱️ DOUBLE CLICK = СЕЙФ
 viewer.addHandler("canvas-double-click", function(event){
 
   const webPoint = viewer.viewport.pointFromPixel(event.position);
@@ -229,7 +236,7 @@ viewer.addHandler("canvas-double-click", function(event){
   addPoint(newPoint);
 });
 
-// 🧹 toggle
+// 🎛️ скрытие сейфов
 document.getElementById("toggleSafes").addEventListener("change", function(){
   document.querySelectorAll(".point").forEach(el=>{
     el.style.display = this.checked ? "block" : "none";
